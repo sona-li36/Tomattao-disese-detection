@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tomato Leaf Disease Detection</title>
+    <link
+      href="https://cdn.jsdelivr.net/npm/tailwindcss@2.0.0/dist/tailwind.min.css"
+      rel="stylesheet"
+    />
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+  </head>
+  <body class="bg-gray-100">
+    <div id="app" class="container mx-auto py-8">
+      <div class="text-center mb-8">
+        <h1 class="text-3xl font-bold">Tomato Leaf Disease Detection</h1>
+      </div>
+
+      <div class="max-w-4xl mx-auto">
+        <div class="bg-white p-6 rounded-lg shadow-lg">
+          <div class="mb-4 h-96 overflow-auto p-4" ref="scrollContainer">
+            <div
+              v-for="(message, index) in messages"
+              :key="index"
+              class="flex items-start gap-3 mb-4"
+            >
+              <div class="w-full p-4 rounded-lg shadow-sm">
+                <div
+                  v-if="message.sender === 'ai'"
+                  class="bg-blue-100 p-2 rounded-lg flex justify-between items-center"
+                >
+                  <p v-for="line in message.content.split('\n')" :key="line">
+                    {{ line }}
+                  </p>
+                </div>
+                <div
+                  v-if="message.sender === 'user'"
+                  class="bg-green-100 text-black p-2 rounded-lg"
+                >
+                  <p v-for="line in message.content.split('\n')" :key="line">
+                    {{ line }}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div v-if="!isStarted">
+            <button
+              @click="handleStart"
+              class="w-full bg-blue-500 text-white py-2 rounded-lg"
+            >
+              Start Test
+            </button>
+          </div>
+
+          <div v-else>
+            <div
+              v-if="step < questions.length"
+              class="flex justify-center gap-2"
+            >
+              <button
+                v-for="i in 10"
+                :key="i"
+                :disabled="isLoading"
+                class="w-12 h-12 bg-gray-300 hover:bg-gray-400 rounded-full"
+                @click="handleResponse(i - 1)"
+              >
+                {{ i - 1 }}
+              </button>
+            </div>
+
+            <div v-if="isLoading" class="text-center mt-4">
+              <div
+                class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"
+              ></div>
+            </div>
+          </div>
+
+          <div v-if="step === questions.length" class="mt-4">
+            <button
+              @click="restartTest"
+              class="w-full bg-blue-500 text-white py-2 rounded-lg"
+            >
+              Restart Test
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      new Vue({
+        el: "#app",
+        data() {
+          return {
+            questions: [
+              "Do the leaves have dark spots with concentric rings?",
+              "Are the leaves turning yellow?",
+              "Are there any whiteflies or insects on the plant?",
+              "Is the plant showing signs of wilting?",
+              "Are the fruits developing dark, sunken lesions?",
+              "Are the leaves curling?",
+              "Is there mold or powdery mildew on the leaves?",
+              "Are the leaves showing purple or reddish discoloration?",
+              "Are the leaves with small holes or tunnels?",
+              "Is the plant growth stunted?",
+              "Are the leaves dropping prematurely?",
+              "Are the fruits cracking?",
+              "Are the leaves with silverish streaks?",
+              "Are the leaves with wet, rotten patches?",
+              "Are the leaves with brown edges?"
+            ],
+
+            messages: [
+              {
+                content: "Hi! Welcome to the Plant Health Analyzer.",
+                sender: "ai",
+              },
+              {
+                content: "I will ask you 15 questions about your tomato plant. Please rate each on a scale of 0 to 9. Based on your responses, we'll assess the plant's health.",
+                sender: "ai",
+              },
+            ],
+            userResponses: [],
+            isStarted: false,
+            isLoading: false,
+            step: 0,
+          };
+        },
+        methods: {
+          handleStart() {
+            this.isStarted = true;
+            this.showQuestion();
+          },
+          handleResponse(response) {
+            this.userResponses.push(response);
+            this.messages.push({
+              content: `You selected: ${response}`,
+              sender: "user",
+            });
+            this.isLoading = true;
+
+            setTimeout(() => {
+              this.step++;
+              if (this.step < this.questions.length) {
+                this.showQuestion();
+              } else {
+                this.showResult();
+              }
+              this.isLoading = false;
+
+              this.$nextTick(() => {
+                const container = this.$refs.scrollContainer;
+                container.scrollTop = container.scrollHeight;
+              });
+            }, 2000);
+          },
+          showQuestion() {
+            this.messages.push({
+              content: `Question ${this.step + 1}: ${this.questions[this.step]}`,
+              sender: "ai",
+            });
+
+            this.speakQuestion(this.questions[this.step]);
+
+            this.$nextTick(() => {
+              const container = this.$refs.scrollContainer;
+              container.scrollTop = container.scrollHeight;
+            });
+          },
+          speakQuestion(question) {
+            const utterance = new SpeechSynthesisUtterance(question);
+            speechSynthesis.speak(utterance);
+          },
+          showResult() {
+            const totalScore = this.userResponses.reduce((sum, score) => sum + score, 0);
+            const maxScore = 9 * this.questions.length;
+            const percentage = (totalScore / maxScore) * 100;
+            const category = this.getScoreCategory(percentage);
+
+            this.messages.push(
+              { content: `Your total score is: ${totalScore}`, sender: "ai" },
+              { content: `Your percentage score is: ${percentage.toFixed(2)}%`, sender: "ai" },
+              { content: `Category: ${category}`, sender: "ai" },
+              { content: `🌱 Reason for Score: ${this.getReason(percentage)}`, sender: "ai" },
+              { content: `💊 Treatment Recommendations: ${this.getTreatmentRecommendation(percentage)}`, sender: "ai" },
+              { content: `🏡 Care Recommendations: ${this.getCareRecommendation(percentage)}`, sender: "ai" }
+            );
+
+            this.$nextTick(() => {
+              const container = this.$refs.scrollContainer;
+              container.scrollTop = container.scrollHeight;
+            });
+          },
+          getScoreCategory(percentage) {
+            if (percentage < 20) return "Very Low";
+            if (percentage >= 20 && percentage < 40) return "Low";
+            if (percentage >= 40 && percentage < 60) return "Medium";
+            if (percentage >= 60 && percentage < 80) return "High";
+            return "Very High";
+          },
+          getReason(percentage) {
+            if (percentage < 20) return "The plant is healthy. No significant issues detected.";
+            if (percentage >= 20 && percentage < 40) return "The plant has mild issues. Monitor closely.";
+            if (percentage >= 40 && percentage < 60) return "The plant has moderate issues. Consider treatment.";
+            if (percentage >= 60 && percentage < 80) return "The plant has serious issues. Immediate action needed.";
+            return "The plant is in critical condition. Urgent care required.";
+          },
+          getTreatmentRecommendation(percentage) {
+            if (percentage < 20) return "No treatment needed. Maintain current care.";
+            if (percentage >= 20 && percentage < 40) return "Consider organic treatments like neem oil for pests.";
+            if (percentage >= 40 && percentage < 60) return "Use fungicides or insecticides as needed. Remove affected leaves.";
+            if (percentage >= 60 && percentage < 80) return "Apply strong treatments. Isolate the plant if possible.";
+            return "Consult a plant expert. Consider replacing the plant.";
+          },
+          getCareRecommendation(percentage) {
+            if (percentage < 20) return "Continue regular watering and fertilizing.";
+            if (percentage >= 20 && percentage < 40) return "Ensure proper sunlight and drainage.";
+            if (percentage >= 40 && percentage < 60) return "Adjust watering schedule. Check soil nutrients.";
+            if (percentage >= 60 && percentage < 80) return "Improve growing conditions. Use supportive measures.";
+            return "Revise entire care routine. Seek professional help.";
+          },
+          restartTest() {
+            this.isStarted = false;
+            this.step = 0;
+            this.messages = [
+              { content: "Hi! Welcome to the Plant Health Analyzer.", sender: "ai" },
+              { content: "I will ask you 15 questions about your tomato plant. Please rate each on a scale of 0 to 9. Based on your responses, we'll assess the plant's health.", sender: "ai" },
+            ];
+            this.userResponses = [];
+          },
+        },
+      });
+    </script>
+  </body>
+</html>
