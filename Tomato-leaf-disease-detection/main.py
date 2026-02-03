@@ -14,10 +14,6 @@ st.set_page_config(
     layout="centered"
 )
 
-# Set up Google Gemini-Pro AI model
-# GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
-gen_ai.configure(api_key="AIzaSyCcXtV2jaL4DVoDGreVMZMkRdA0mPuf870")
-chat_model = gen_ai.GenerativeModel("gemini-2.5-flash")
 
 # Set up the tomato disease classification model
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -209,4 +205,5 @@ with tab3:
             # Add assistant response to chat history
             st.session_state.messages.append({"role": "assistant", "content": response.text})
         except Exception as e:
+
             st.error(f"Error communicating with the chatbot: {str(e)}")
